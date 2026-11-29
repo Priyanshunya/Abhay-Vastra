@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="referrer" content="origin">
+  <title>Abhay-Vastra | Node Monitor</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #eef2f6;
+      --border: #dfe5ec;
+      --border-strong: #cbd5df;
+      --text: #182433;
+      --text-2: #405164;
+      --muted: #718096;
+      --faint: #9aa7b5;
+      --accent: #0878e8;
+      --accent-soft: #eaf3fb;
+      --teal: #16816e;
+      --teal-soft: #e8f5f1;
+      --amber: #a86c16;
+      --amber-soft: #fff5e4;
+      --red: #bd3e45;
+      --red-soft: #fff0f0;
+      --shadow: 0 3px 14px rgba(23, 43, 64, .045), 0 1px 2px rgba(23, 43, 64, .035);
+      --grid: rgba(83, 105, 129, .22);
+      --chart-text: #526477;
+      --focus: rgba(23, 105, 170, .22);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #111a23;
+      --surface: #1a2632;
+      --surface-2: #202f3c;
+      --surface-3: #293a49;
+      --border: #304150;
+      --border-strong: #405466;
+      --text: #e7edf3;
+      --text-2: #c0ccd7;
+      --muted: #91a1b1;
+      --faint: #718497;
+      --accent: #59bdff;
+      --accent-soft: #203d52;
+      --teal: #65c3ad;
+      --teal-soft: #1d403a;
+      --amber: #e7ba70;
+      --amber-soft: #473a25;
+      --red: #f08085;
+      --red-soft: #45282d;
+      --shadow: 0 6px 20px rgba(0, 0, 0, .16);
+      --grid: rgba(160, 190, 214, .20);
+      --chart-text: #b4c2cf;
+      --focus: rgba(117, 185, 233, .25);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0; padding: 22px; background: var(--page); color: var(--text);
+      font: 14px/1.45 Inter, Arial, sans-serif; transition: background .18s ease, color .18s ease;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .mono { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+    .app { max-width: 1480px; margin: 0 auto; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+      padding: 14px 17px; margin-bottom: 16px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--surface); box-shadow: var(--shadow);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px;
+      color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .075em; }
+    .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .08em; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .connection {
+      display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 7px 10px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .035em;
+    }
+    .conn-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+    .dot.online { background: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft); }
+    .dot.pending { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+    .sep { width: 1px; height: 16px; background: var(--border); }
+
+    .btn {
+      display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 36px;
+      padding: 8px 12px; border: 1px solid transparent; border-radius: 8px;
+      font-size: 10px; font-weight: 800; letter-spacing: .045em; transition: background .15s, border-color .15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(.94); }
+    .btn-secondary { color: var(--text-2); background: var(--surface-2); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--surface-3); }
+    .btn-danger { color: var(--red); background: var(--red-soft); border-color: transparent; }
+    .btn-icon { width: 36px; min-width: 36px; padding: 0; color: var(--text-2); background: var(--surface-2); border-color: var(--border); font-size: 13px; }
+    .btn-icon:hover { background: var(--surface-3); }
+    .hidden { display: none !important; }
+
+    .alert-strip {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      padding: 11px 14px; margin-bottom: 15px; border: 1px solid var(--red); border-left-width: 4px;
+      border-radius: 10px; background: var(--red-soft); color: var(--red);
+    }
+    .alert-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .alert-main strong { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .alert-main span { display: block; margin-top: 2px; color: var(--text-2); font-size: 11px; }
+    .alert-tag { font-size: 9px; font-weight: 800; letter-spacing: .05em; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(310px, .9fr); gap: 16px; align-items: start; }
+    .column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; overflow: hidden; }
+    .card-body { padding: 17px 18px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .icon-box { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
+    .icon-box.teal { color: var(--teal); background: var(--teal-soft); }
+    .icon-box.amber { color: var(--amber); background: var(--amber-soft); }
+    .icon-box.neutral { color: var(--muted); background: var(--surface-3); }
+    .card-title { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .025em; }
+    .card-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .head-tools { display: flex; align-items: center; gap: 8px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font: 700 9px 'IBM Plex Mono', monospace; white-space: nowrap; }
+    .badge.good { color: var(--teal); background: var(--teal-soft); border-color: transparent; }
+    .badge.warn { color: var(--amber); background: var(--amber-soft); border-color: transparent; }
+    .badge.bad { color: var(--red); background: var(--red-soft); border-color: transparent; }
+    .gear {
+      display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border-radius: 7px;
+      color: var(--muted); background: transparent; border: 1px solid transparent; font-size: 12px;
+    }
+    .gear:hover { color: var(--accent); background: var(--accent-soft); border-color: var(--border); }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .metric { min-width: 0; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+    .metric-label { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .metric-value { margin-top: 5px; color: var(--text); font: 600 19px 'IBM Plex Mono', monospace; overflow-wrap: anywhere; }
+    .metric-value.accent { color: var(--accent); font-size: 22px; }
+    .metric-unit { margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .chart-wrap { position: relative; height: 255px; }
+    .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; pointer-events: none; }
+    .chart-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; color: var(--muted); font-size: 9px; }
+    .legend { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-line { width: 16px; height: 2px; background: var(--accent); }
+    .legend-dash { width: 16px; height: 0; border-top: 2px dashed var(--red); }
+    .threshold-summary { color: var(--text-2); font-family: 'IBM Plex Mono', monospace; }
+
+    .motion-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .mini-stat { padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--muted); font-size: 10px; }
+    .mini-stat strong { margin-left: 4px; color: var(--text); font: 500 11px 'IBM Plex Mono', monospace; }
+    .axis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .axis { min-width: 0; padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+    .axis-label { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+    .axis-value { margin-top: 6px; color: var(--text); font: 500 14px 'IBM Plex Mono', monospace; white-space: nowrap; }
+    .axis-g { margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .bar-track { height: 5px; margin-top: 10px; border-radius: 10px; background: var(--surface-3); overflow: hidden; }
+    .bar-fill { width: 0; height: 100%; background: var(--teal); border-radius: inherit; transition: width .12s ease; }
+    .gyro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .gyro-cell { display: flex; justify-content: space-between; gap: 8px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); font-size: 9px; }
+    .gyro-cell span:first-child { color: var(--muted); font-weight: 800; }
+    .gyro-cell span:last-child { color: var(--text-2); font-family: 'IBM Plex Mono', monospace; }
+
+    .gps-coords { margin: 0 0 10px; color: var(--text-2); font: 500 11px 'IBM Plex Mono', monospace; overflow-wrap: anywhere; }
+    .map-wrap { position: relative; height: 260px; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+    #map { width: 100%; height: 100%; background: var(--surface-2); }
+    .map-waiting { position: absolute; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 14px; pointer-events: none; }
+    .map-waiting span { padding: 8px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--muted); font-size: 10px; box-shadow: var(--shadow); }
+    .leaflet-control-attribution { font-size: 8px !important; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); }
+    html[data-theme="dark"] .leaflet-tile { filter: invert(.88) hue-rotate(180deg) saturate(.72) brightness(.86) contrast(.92); }
+    html[data-theme="dark"] .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--border); }
+    html[data-theme="dark"] .leaflet-control-attribution { background: rgba(26,38,50,.85); color: var(--muted); }
+
+    .log-card { min-height: 290px; }
+    .log-list { min-height: 230px; max-height: 350px; padding: 9px 11px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+    .log-empty { min-height: 210px; display: grid; place-items: center; color: var(--muted); font-size: 10px; }
+    .log-entry { display: grid; grid-template-columns: 61px 7px minmax(0,1fr); gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 10px; }
+    .log-entry:last-child { border-bottom: 0; }
+    .log-time { color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+    .log-marker { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+    .log-message { color: var(--text-2); overflow-wrap: anywhere; }
+    .log-entry.good .log-marker { background: var(--teal); }
+    .log-entry.warn .log-marker { background: var(--amber); }
+    .log-entry.bad .log-marker { background: var(--red); }
+    .log-entry.info .log-marker { background: var(--accent); }
+    .footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 2px 0; color: var(--muted); font-size: 9px; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(5, 14, 23, .58); backdrop-filter: blur(4px); }
+    .modal { width: min(100%, 450px); max-height: min(90vh, 760px); overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 22px 65px rgba(0,0,0,.25); }
+    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+    .modal-head h3 { margin: 0; font-size: 13px; font-weight: 800; }
+    .modal-head p { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+    .modal-body { padding: 15px 18px 18px; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .field-grid.single-column { grid-template-columns: 1fr; }
+    .field { min-width: 0; margin-bottom: 11px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { display: block; margin-bottom: 5px; color: var(--text-2); font-size: 10px; font-weight: 700; }
+    .field input { width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface-2); color: var(--text); font: 500 12px 'IBM Plex Mono', monospace; }
+    .field-help { margin-top: 4px; color: var(--muted); font-size: 9px; line-height: 1.35; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    @media (max-width: 980px) { body { padding: 15px; } .layout { grid-template-columns: 1fr; } .right-column { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; } }
+    @media (max-width: 680px) {
+      body { padding: 9px; }
+      .topbar { align-items: flex-start; }
+      .actions { width: 100%; }
+      .connection { flex: 1; justify-content: space-around; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .axis-grid { gap: 6px; }
+      .axis { padding: 8px; }
+      .axis-value { font-size: 11px; }
+      .right-column { display: flex; }
+      .card-body { padding: 14px; }
+      .chart-wrap { height: 225px; }
+      .map-wrap { height: 225px; }
+      .field-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+        <div><h1>ABHAY-VASTRA</h1><small>ESP32-C3 · BLE NODE</small></div>
+      </div>
+      <div class="actions">
+        <div class="connection" aria-live="polite">
+          <span class="conn-item"><i class="dot" id="connDot"></i><span id="connStatus">OFFLINE</span></span>
+          <span class="sep"></span>
+          <span class="conn-item mono" id="hzStatus">— Hz</span>
+          <span class="sep"></span>
+          <span class="conn-item" id="streamStatus">NO DATA</span>
+        </div>
+        <button class="btn btn-primary" id="connectBtn" type="button"><i class="fa-brands fa-bluetooth-b"></i> CONNECT</button>
+        <button class="btn btn-secondary hidden" id="disconnectBtn" type="button">DISCONNECT</button>
+        <button class="btn btn-danger hidden" id="resetBtn" type="button">CLEAR ALERT</button>
+        <button class="btn btn-icon" id="themeBtn" type="button" title="Switch to dark theme" aria-label="Switch to dark theme"><i class="fa-solid fa-moon" id="themeIcon"></i></button>
+      </div>
+    </header>
+
+    <section class="alert-strip hidden" id="alertStrip" role="alert" aria-live="assertive">
+      <div class="alert-main"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>Local threshold alert</strong><span id="alertReason"></span></div></div>
+      <span class="alert-tag">DASHBOARD ONLY · NO SOS SENT</span>
+    </section>
+
+    <main class="layout">
+      <div class="column">
+        <section class="card">
+          <div class="card-body">
+            <div class="card-head">
+              <div class="title-wrap">
+                <div class="icon-box"><i class="fa-solid fa-wave-square"></i></div>
+                <div><h2 class="card-title">Seam sensor</h2><div class="card-meta">GPIO 0 · <span id="refLabel">98.0 kΩ</span> pull-down · uncalibrated ADC estimate</div></div>
+              </div>
+              <div class="head-tools"><span class="badge" id="strainState">WAITING</span><button class="gear" id="stretchSettingsBtn" type="button" title="Seam settings" aria-label="Seam settings"><i class="fa-solid fa-gear"></i></button></div>
+            </div>
+
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">Filtered ADC</div><div class="metric-value accent" id="currentStrain">—</div><div class="metric-unit">ADC counts</div></div>
+              <div class="metric"><div class="metric-label">Pull drop rate</div><div class="metric-value" id="strainRate">—</div><div class="metric-unit">kΩ / second (raw)</div></div>
+              <div class="metric"><div class="metric-label">Est. voltage</div><div class="metric-value" id="nodeVoltage">—</div><div class="metric-unit">V</div></div>
+              <div class="metric"><div class="metric-label">Est. resistance</div><div class="metric-value" id="seamResistance">—</div><div class="metric-unit">kΩ</div></div>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="strainChart" aria-label="Live seam sensor ADC chart"></canvas>
+              <div class="chart-empty" id="chartEmpty">Waiting for data</div>
+            </div>
+            <div class="chart-footer">
+              <span class="legend"><i class="legend-line"></i> Filtered ADC</span>
+              <span class="legend"><i class="legend-dash"></i> Est. resistance limit</span>
+              <span class="threshold-summary" id="thresholdSummary">R ≤ 60.0 kΩ · rate off · Rf 98.0 kΩ</span>
+              <span id="sampleCount">0 samples</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-body">
+            <div class="card-head">
+              <div class="title-wrap">
+                <div class="icon-box amber"><i class="fa-solid fa-compass"></i></div>
+                <div><h2 class="card-title">Motion</h2><div class="card-meta">MPU6050 · acceleration &amp; magnitude deviation</div></div>
+              </div>
+              <div class="head-tools"><span class="badge" id="imuState">WAITING</span><button class="gear" id="motionSettingsBtn" type="button" title="Motion settings" aria-label="Motion settings"><i class="fa-solid fa-gear"></i></button></div>
+            </div>
+            <div class="motion-summary">
+              <div class="mini-stat">Mag. deviation <strong id="dynImpact">—</strong></div>
+              <div class="mini-stat hidden" id="gyroSummary">Angular rate <strong id="gyroMag">—</strong></div>
+            </div>
+            <div class="axis-grid">
+              <div class="axis"><div class="axis-label">ACCEL X</div><div class="axis-value" id="valX">—</div><div class="axis-g" id="gX">—</div><div class="bar-track"><div class="bar-fill" id="barX"></div></div></div>
+              <div class="axis"><div class="axis-label">ACCEL Y</div><div class="axis-value" id="valY">—</div><div class="axis-g" id="gY">—</div><div class="bar-track"><div class="bar-fill" id="barY"></div></div></div>
+              <div class="axis"><div class="axis-label">ACCEL Z</div><div class="axis-value" id="valZ">—</div><div class="axis-g" id="gZ">—</div><div class="bar-track"><div class="bar-fill" id="barZ"></div></div></div>
+            </div>
+            <div class="gyro-grid hidden" id="gyroGrid">
+              <div class="gyro-cell"><span>GYRO X</span><span id="gyroX">—</span></div>
+              <div class="gyro-cell"><span>GYRO Y</span><span id="gyroY">—</span></div>
+              <div class="gyro-cell"><span>GYRO Z</span><span id="gyroZ">—</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="column right-column">
+        <section class="card">
+          <div class="card-body">
+            <div class="card-head">
+              <div class="title-wrap"><div class="icon-box neutral"><i class="fa-solid fa-location-dot"></i></div><div><h2 class="card-title">GPS position</h2><div class="card-meta">NEO-6M</div></div></div>
+              <div class="head-tools"><span class="badge" id="satBadge">SATS —</span><span class="badge warn" id="gpsBadge">NO FIX</span></div>
+            </div>
+            <p class="gps-coords" id="gpsCoords">—</p>
+            <div class="map-wrap">
+              <div id="map" aria-label="Map showing the latest valid GPS position"></div>
+              <div class="map-waiting" id="mapWaiting"><span>Waiting for GPS fix</span></div>
+            </div>
+            <div class="chart-footer"><span id="gpsUpdateTime">No position received</span><span id="mapProvider">OpenStreetMap</span></div>
+          </div>
+        </section>
+
+        <section class="card log-card">
+          <div class="card-body">
+            <div class="card-head">
+              <div class="title-wrap"><div class="icon-box neutral"><i class="fa-solid fa-list"></i></div><div><h2 class="card-title">Activity</h2></div></div>
+              <button class="gear" id="clearLogBtn" type="button" title="Clear activity" aria-label="Clear activity"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+            <div class="log-list" id="log"><div class="log-empty" id="logEmpty">No activity</div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer"><span>Abhay-Vastra · v1.0</span><span>Local alerts only</span></footer>
+  </div>
+
+  <!-- Seam sensor alert limits -->
+  <div class="modal-backdrop hidden" id="stretchModal" role="dialog" aria-modal="true" aria-labelledby="stretchModalTitle">
+    <div class="modal">
+      <div class="modal-head"><div><h3 id="stretchModalTitle">Seam alert limits</h3><p>Local thresholds and reference divider</p></div><button class="gear modal-close" type="button" data-close="stretchModal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-body">
+        <div class="field-grid single-column">
+          <div class="field">
+            <label for="resistanceInput">Est. resistance threshold (kΩ)</label>
+            <input type="number" id="resistanceInput" min="0" max="100000" step="0.1" inputmode="decimal">
+            <div class="field-help">Alert at or below this estimated value (uncalibrated 12-bit ADC). 0 = off.</div>
+          </div>
+          <div class="field">
+            <label for="rateInput">Pull drop rate limit (kΩ/s)</label>
+            <input type="number" id="rateInput" min="0" max="100000" step="0.1" inputmode="decimal">
+            <div class="field-help">Alert on raw resistance drop (−dR/dt) at or above this rate. 0 = off.</div>
+          </div>
+          <div class="field full">
+            <label for="referenceInput">Pull-down resistor Rf (kΩ)</label>
+            <input type="number" id="referenceInput" min="0.1" max="100000" step="0.1" inputmode="decimal">
+          </div>
+        </div>
+        <div class="modal-actions"><button class="btn btn-secondary" type="button" data-close="stretchModal">CANCEL</button><button class="btn btn-primary" id="saveStretchBtn" type="button">SAVE</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Motion settings -->
+  <div class="modal-backdrop hidden" id="motionModal" role="dialog" aria-modal="true" aria-labelledby="motionModalTitle">
+    <div class="modal">
+      <div class="modal-head"><div><h3 id="motionModalTitle">Motion threshold</h3><p>Local alert</p></div><button class="gear modal-close" type="button" data-close="motionModal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-body">
+        <div class="field"><label for="impactInput">Magnitude deviation (m/s²)</label><input type="number" id="impactInput" min="0.1" max="100" step="0.1"></div>
+        <div class="modal-actions"><button class="btn btn-secondary" type="button" data-close="motionModal">CANCEL</button><button class="btn btn-primary" id="saveMotionBtn" type="button">SAVE</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    'use strict';
+
+    const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+    const CHAR_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+    const DEVICE_NAME = 'ESP32C3_Garment_Node';
+    const ADC_MAX = 4095;
+    const GRAVITY = 9.81;
+    const FILTER_WINDOW = 8;
+    const CHART_POINTS = 60;
+    const MAX_RATE_GAP_SEC = 1.5;
+
+    // v1.0 divider assumptions; resistance/voltage are estimates from uncalibrated raw ADC counts.
+    const DIVIDER = {
+      referenceKOhm: 98.0,
+      supplyV: 3.3,
+      adcFullScaleV: 3.3,
+      openFloorADC: 40
+    };
+
+    const DEFAULTS = {
+      resistanceThresholdKOhm: 60.0,
+      rateThresholdKOhmPerSec: 0,
+      referenceKOhm: 98.0,
+      impactThreshold: 12.0
+    };
+
+    const TILE_PROVIDERS = [
+      {
+        name: 'OpenStreetMap',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        }
+      },
+      {
+        name: 'Esri World Street Map',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        options: {
+          maxNativeZoom: 18,
+          maxZoom: 19,
+          attribution: 'Tiles &copy; Esri'
+        }
+      }
+    ];
+
+    let settings = { ...DEFAULTS };
+    const stretchBuffer = [];
+    const packetTimestamps = [];
+    let bluetoothDevice = null;
+    let bluetoothCharacteristic = null;
+    let deviceConnected = false;
+    let isAlertActive = false;
+    let seamArmed = false;
+    let latchedSeamFaultKey = null;
+    let motionFaultLatched = false;
+    let schemaLogged = false;
+    let packetCount = 0;
+    let lastPacketAt = 0;
+    let lastRawResistanceKOhm = null;
+    let lastStrainAt = null;
+    let currentDropRate = null;
+    let lastValidGps = null;
+    let map = null;
+    let mapMarker = null;
+    let mapTileLayer = null;
+    let tileProviderIndex = 0;
+    let tileErrorCount = 0;
+    let strainChart = null;
+    let theme = 'light';
+
+    const $ = (id) => document.getElementById(id);
+    const timeOfDay = (date = new Date()) => date.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+    function loadSettings() {
+      settings = { ...DEFAULTS };
+      try { localStorage.removeItem('av-dashboard-settings'); } catch { /* Storage optional. */ }
+      settings.resistanceThresholdKOhm = clamp(settings.resistanceThresholdKOhm, 0, 100000);
+      settings.rateThresholdKOhmPerSec = clamp(settings.rateThresholdKOhmPerSec, 0, 100000);
+      settings.referenceKOhm = clamp(settings.referenceKOhm, 0.1, 100000);
+      settings.impactThreshold = clamp(settings.impactThreshold, 0.1, 100);
+      DIVIDER.referenceKOhm = settings.referenceKOhm;
+    }
+
+    function addLog(message, level = 'info') {
+      const log = $('log');
+      $('logEmpty')?.remove();
+      const row = document.createElement('div');
+      row.className = `log-entry ${level}`;
+      const time = document.createElement('span');
+      time.className = 'log-time';
+      time.textContent = timeOfDay();
+      const marker = document.createElement('span');
+      marker.className = 'log-marker';
+      const text = document.createElement('span');
+      text.className = 'log-message';
+      text.textContent = message;
+      row.append(time, marker, text);
+      log.appendChild(row);
+      while (log.children.length > 100) log.removeChild(log.firstElementChild);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function clearLog() {
+      $('log').replaceChildren();
+      const empty = document.createElement('div');
+      empty.className = 'log-empty';
+      empty.id = 'logEmpty';
+      empty.textContent = 'No activity';
+      $('log').appendChild(empty);
+    }
+
+    function setConnectionState(label, online = false, pending = false) {
+      $('connStatus').textContent = label;
+      $('connDot').className = `dot${online ? ' online' : pending ? ' pending' : ''}`;
+    }
+
+    function setStreamState(label) { $('streamStatus').textContent = label; }
+
+    function setBadge(id, label, kind = '') {
+      const el = $(id);
+      el.textContent = label;
+      el.className = `badge${kind ? ` ${kind}` : ''}`;
+    }
+
+    function getFilteredStretch(rawADC) {
+      stretchBuffer.push(rawADC);
+      if (stretchBuffer.length > FILTER_WINDOW) stretchBuffer.shift();
+      return Math.round(stretchBuffer.reduce((sum, value) => sum + value, 0) / stretchBuffer.length);
+    }
+
+    function getCss(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    function fitChartYScale() {
+      if (!strainChart) return;
+      const values = [];
+      for (const dataset of strainChart.data.datasets) {
+        if (dataset.hidden) continue;
+        for (const value of dataset.data) {
+          if (Number.isFinite(value)) values.push(value);
+        }
+      }
+      if (!values.length) {
+        strainChart.options.scales.y.min = 0;
+        strainChart.options.scales.y.max = ADC_MAX;
+        return;
+      }
+
+      const dataMin = Math.min(...values);
+      const dataMax = Math.max(...values);
+      const span = dataMax - dataMin;
+      const minimumSpan = Math.max(80, Math.abs(dataMax) * 0.06);
+      const paddedSpan = Math.max(span, minimumSpan);
+      const padding = Math.max(18, paddedSpan * 0.14);
+      const center = (dataMin + dataMax) / 2;
+      let min = Math.floor((Math.min(dataMin, center - paddedSpan / 2) - padding) / 10) * 10;
+      let max = Math.ceil((Math.max(dataMax, center + paddedSpan / 2) + padding) / 10) * 10;
+      min = clamp(min, 0, ADC_MAX);
+      max = clamp(max, 0, ADC_MAX);
+      if (max - min < 40) {
+        if (min === 0) max = Math.min(ADC_MAX, 80);
+        else if (max === ADC_MAX) min = Math.max(0, ADC_MAX - 80);
+        else { min = Math.max(0, min - 40); max = Math.min(ADC_MAX, max + 40); }
+      }
+      strainChart.options.scales.y.min = min;
+      strainChart.options.scales.y.max = max;
+    }
+
+    function updateTheme(nextTheme) {
+      theme = nextTheme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      $('themeIcon').className = theme === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+      const label = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+      $('themeBtn').title = label;
+      $('themeBtn').setAttribute('aria-label', label);
+      $('themeBtn').setAttribute('aria-pressed', String(theme === 'dark'));
+      document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f5f7fa' : '#111a23';
+      updateChartTheme();
+      if (map) requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    function updateChartTheme() {
+      if (!strainChart) return;
+      const textColor = getCss('--chart-text');
+      const gridColor = getCss('--grid');
+      strainChart.options.scales.x.ticks.color = textColor;
+      strainChart.options.scales.y.ticks.color = textColor;
+      strainChart.options.scales.x.grid.color = gridColor;
+      strainChart.options.scales.y.grid.color = gridColor;
+      strainChart.options.plugins.tooltip.backgroundColor = theme === 'dark' ? '#263746' : '#182433';
+      strainChart.data.datasets[0].borderColor = theme === 'dark' ? '#59bdff' : '#0878e8';
+      strainChart.data.datasets[0].pointHoverBackgroundColor = theme === 'dark' ? '#b6e5ff' : '#075fbd';
+      strainChart.data.datasets[1].borderColor = theme === 'dark' ? '#ff777f' : '#d92f45';
+      const gradient = $('strainChart').getContext('2d').createLinearGradient(0, 0, 0, 255);
+      gradient.addColorStop(0, theme === 'dark' ? 'rgba(56,189,248,.34)' : 'rgba(8,120,232,.25)');
+      gradient.addColorStop(1, theme === 'dark' ? 'rgba(56,189,248,.015)' : 'rgba(8,120,232,.01)');
+      strainChart.data.datasets[0].backgroundColor = gradient;
+      fitChartYScale();
+      strainChart.update('none');
+    }
+
+    function createChart() {
+      if (typeof Chart === 'undefined') {
+        $('chartEmpty').textContent = 'Chart unavailable offline (live values still active)';
+        return;
+      }
+      const ctx = $('strainChart').getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 255);
+      gradient.addColorStop(0, 'rgba(23,105,170,.16)');
+      gradient.addColorStop(1, 'rgba(23,105,170,0)');
+      strainChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Filtered ADC', data: [], borderColor: theme === 'dark' ? '#59bdff' : '#0878e8', backgroundColor: gradient, borderWidth: 2.8, fill: true, tension: .16, pointRadius: 0, pointHitRadius: 9, pointHoverRadius: 4, pointHoverBackgroundColor: theme === 'dark' ? '#9bdcff' : '#075fbd' },
+            { label: 'Est. resistance limit', data: [], borderColor: theme === 'dark' ? '#ff777f' : '#d92f45', borderWidth: 2, borderDash: [7, 5], pointRadius: 0, fill: false, tension: 0 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { intersect: false, mode: 'index' },
+          scales: {
+            x: { grid: { color: getCss('--grid'), drawTicks: false }, border: { display: false }, ticks: { color: getCss('--chart-text'), maxTicksLimit: 6, autoSkip: true, font: { family: 'IBM Plex Mono', size: 9 } } },
+            y: { min: 0, max: ADC_MAX, grid: { color: getCss('--grid') }, border: { display: false }, ticks: { color: getCss('--chart-text'), maxTicksLimit: 6, font: { family: 'IBM Plex Mono', size: 10 } } }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { enabled: true, backgroundColor: '#182433', titleFont: { family: 'IBM Plex Mono', size: 10 }, bodyFont: { family: 'IBM Plex Mono', size: 10 }, padding: 9, displayColors: false, callbacks: { label: (context) => `${context.dataset.label}: ${Math.round(context.parsed.y)}` } }
+          }
+        }
+      });
+    }
+
+    function resistanceToAdcCount(resistanceKOhm) {
+      if (!(resistanceKOhm > 0)) return null;
+      const nodeVoltage = DIVIDER.supplyV * DIVIDER.referenceKOhm / (resistanceKOhm + DIVIDER.referenceKOhm);
+      return clamp(Math.round((nodeVoltage / DIVIDER.adcFullScaleV) * ADC_MAX), 0, ADC_MAX);
+    }
+
+    function updateThresholdSummary() {
+      const resistanceText = settings.resistanceThresholdKOhm > 0
+        ? `R ≤ ${settings.resistanceThresholdKOhm.toFixed(1)} kΩ`
+        : 'R limit off';
+      const rateText = settings.rateThresholdKOhmPerSec > 0
+        ? `−dR/dt ≥ ${settings.rateThresholdKOhmPerSec.toFixed(1)} kΩ/s`
+        : 'rate off';
+      $('thresholdSummary').textContent = `${resistanceText} · ${rateText} · Rf ${DIVIDER.referenceKOhm.toFixed(1)} kΩ`;
+    }
+
+    function updateChartThreshold() {
+      updateThresholdSummary();
+      if (!strainChart) return;
+      const thresholdADC = resistanceToAdcCount(settings.resistanceThresholdKOhm);
+      strainChart.data.datasets[1].data = strainChart.data.labels.map(() => thresholdADC);
+      strainChart.data.datasets[1].hidden = thresholdADC === null;
+      fitChartYScale();
+      strainChart.update('none');
+    }
+
+    function attachTileLayer(index) {
+      if (!map || typeof L === 'undefined' || index >= TILE_PROVIDERS.length) return;
+      tileProviderIndex = index;
+      tileErrorCount = 0;
+
+      if (mapTileLayer) {
+        map.removeLayer(mapTileLayer);
+        mapTileLayer = null;
+      }
+
+      const provider = TILE_PROVIDERS[index];
+      const layer = L.tileLayer(provider.url, provider.options);
+
+      layer.on('tileerror', () => {
+        if (layer !== mapTileLayer) return;
+        tileErrorCount += 1;
+        if (tileErrorCount >= 2 && tileProviderIndex + 1 < TILE_PROVIDERS.length) {
+          const next = TILE_PROVIDERS[tileProviderIndex + 1];
+          addLog(`${provider.name} tiles blocked; switched to ${next.name}.`, 'warn');
+          attachTileLayer(tileProviderIndex + 1);
+        }
+      });
+
+      mapTileLayer = layer.addTo(map);
+      if ($('mapProvider')) $('mapProvider').textContent = provider.name;
+    }
+
+    function createMap() {
+      if (typeof L === 'undefined') {
+        const label = $('mapWaiting').querySelector('span');
+        if (label) label.textContent = 'Map unavailable offline (coordinates still active)';
+        if ($('mapProvider')) $('mapProvider').textContent = 'Offline';
+        return;
+      }
+      map = L.map('map', { zoomControl: true, scrollWheelZoom: true, attributionControl: true }).setView([20, 0], 2);
+
+      // file:// sends no Referer header (rejected by OSM with 403), so start directly on Esri there.
+      attachTileLayer(window.location.protocol === 'file:' ? 1 : 0);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => map && map.invalidateSize()).observe($('map'));
+      } else {
+        window.addEventListener('resize', () => map && map.invalidateSize());
+      }
+      requestAnimationFrame(() => map && map.invalidateSize());
+    }
+
+    function openModal(id) {
+      if (id === 'stretchModal') {
+        $('resistanceInput').value = settings.resistanceThresholdKOhm;
+        $('rateInput').value = settings.rateThresholdKOhmPerSec;
+        $('referenceInput').value = DIVIDER.referenceKOhm;
+      } else {
+        $('impactInput').value = settings.impactThreshold;
+      }
+      $(id).classList.remove('hidden');
+      $(id).querySelector('input')?.focus();
+    }
+
+    function closeModal(id) { $(id).classList.add('hidden'); }
+
+    function adcToResistanceKOhm(adc) {
+      if (adc <= DIVIDER.openFloorADC) return null;
+      const nodeVoltage = (adc / ADC_MAX) * DIVIDER.adcFullScaleV;
+      if (nodeVoltage <= 0) return null;
+      if (nodeVoltage >= DIVIDER.supplyV) return 0;
+      const resistance = DIVIDER.referenceKOhm * (DIVIDER.supplyV / nodeVoltage - 1);
+      return Number.isFinite(resistance) ? Math.max(0, resistance) : null;
+    }
+
+    function updateElectricalReadout(adc) {
+      const nodeVoltage = (adc / ADC_MAX) * DIVIDER.adcFullScaleV;
+      $('nodeVoltage').textContent = nodeVoltage.toFixed(2);
+      const resistance = adcToResistanceKOhm(adc);
+      $('seamResistance').textContent = resistance === null ? 'OPEN' : resistance.toFixed(1);
+      return resistance;
+    }
+
+    function saveStretch() {
+      const resistanceRaw = $('resistanceInput').value.trim();
+      const rateRaw = $('rateInput').value.trim();
+      const referenceRaw = $('referenceInput').value.trim();
+      const resistanceThresholdKOhm = Number(resistanceRaw);
+      const rateThresholdKOhmPerSec = Number(rateRaw);
+      const referenceKOhm = Number(referenceRaw);
+      const valid = resistanceRaw !== '' && rateRaw !== '' && referenceRaw !== '' &&
+        Number.isFinite(resistanceThresholdKOhm) && resistanceThresholdKOhm >= 0 && resistanceThresholdKOhm <= 100000 &&
+        Number.isFinite(rateThresholdKOhmPerSec) && rateThresholdKOhmPerSec >= 0 && rateThresholdKOhmPerSec <= 100000 &&
+        Number.isFinite(referenceKOhm) && referenceKOhm >= 0.1 && referenceKOhm <= 100000;
+      if (!valid) {
+        addLog('Settings not saved. Check the two limits and resistor value.', 'warn');
+        return;
+      }
+      settings.resistanceThresholdKOhm = resistanceThresholdKOhm;
+      settings.rateThresholdKOhmPerSec = rateThresholdKOhmPerSec;
+      settings.referenceKOhm = referenceKOhm;
+      DIVIDER.referenceKOhm = referenceKOhm;
+      $('refLabel').textContent = `${referenceKOhm.toFixed(1)} kΩ`;
+      lastRawResistanceKOhm = null;
+      lastStrainAt = null;
+      currentDropRate = null;
+      latchedSeamFaultKey = null;
+      $('strainRate').textContent = '—';
+      updateChartThreshold();
+      closeModal('stretchModal');
+      addLog('Seam alert limits updated.', 'info');
+    }
+
+    function saveMotion() {
+      const threshold = Number($('impactInput').value);
+      if (!Number.isFinite(threshold) || threshold < 0.1 || threshold > 100) {
+        addLog('Motion threshold not saved. Enter 0.1–100 m/s².', 'warn');
+        return;
+      }
+      settings.impactThreshold = threshold;
+      motionFaultLatched = false;
+      closeModal('motionModal');
+      addLog(`Motion threshold set to ${threshold.toFixed(1)} m/s².`, 'info');
+    }
+
+    function updatePacketRate() {
+      const now = performance.now();
+      packetTimestamps.push(now);
+      while (packetTimestamps.length && now - packetTimestamps[0] > 2000) packetTimestamps.shift();
+      if (packetTimestamps.length < 2) $('hzStatus').textContent = '— Hz';
+      else {
+        const span = (packetTimestamps[packetTimestamps.length - 1] - packetTimestamps[0]) / 1000;
+        $('hzStatus').textContent = span > 0 ? `${((packetTimestamps.length - 1) / span).toFixed(1)} Hz` : '— Hz';
+      }
+    }
+
+    function parseFinite(value) {
+      if (typeof value !== 'string' || value.trim() === '') return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function updateAxis(axis, value) {
+      $(`val${axis}`).textContent = `${value.toFixed(2)} m/s²`;
+      $(`g${axis}`).textContent = `${(value / GRAVITY).toFixed(2)} G`;
+      const pct = clamp(Math.abs(value) / 30 * 100, 0, 100);
+      const bar = $(`bar${axis}`);
+      bar.style.width = `${pct}%`;
+      bar.style.background = pct > 75 ? 'var(--red)' : pct > 40 ? 'var(--amber)' : 'var(--teal)';
+    }
+
+    function resetMotionReadouts() {
+      for (const axis of ['X', 'Y', 'Z']) {
+        $(`val${axis}`).textContent = '—';
+        $(`g${axis}`).textContent = '—';
+        const bar = $(`bar${axis}`);
+        bar.style.width = '0%';
+        bar.style.background = 'var(--teal)';
+        $(`gyro${axis}`).textContent = '—';
+      }
+      $('dynImpact').textContent = '—';
+      $('gyroMag').textContent = '—';
+      $('gyroGrid').classList.add('hidden');
+      $('gyroSummary').classList.add('hidden');
+    }
+
+    function updateGps(lat, lng, sats) {
+      $('satBadge').textContent = sats === null ? 'SATS —' : `SATS ${sats}`;
+      const valid = lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+      if (!valid) {
+        setBadge('gpsBadge', 'NO FIX', 'warn');
+        if (lastValidGps) {
+          $('gpsCoords').textContent = `${lastValidGps.lat.toFixed(6)}, ${lastValidGps.lng.toFixed(6)} · LAST FIX`;
+          $('gpsUpdateTime').textContent = `Last received ${lastValidGps.time}`;
+        } else {
+          $('gpsCoords').textContent = '—';
+          $('gpsUpdateTime').textContent = 'No position received';
+        }
+        return;
+      }
+
+      const now = new Date();
+      const firstFix = !lastValidGps;
+      const moved = firstFix || Math.abs(lat - lastValidGps.lat) > 1e-7 || Math.abs(lng - lastValidGps.lng) > 1e-7;
+      lastValidGps = { lat, lng, time: timeOfDay(now) };
+      setBadge('gpsBadge', 'LIVE FIX', 'good');
+      $('gpsCoords').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      $('gpsUpdateTime').textContent = `Last received ${lastValidGps.time}`;
+
+      if (map && typeof L !== 'undefined') {
+        if (!mapMarker) {
+          mapMarker = L.marker([lat, lng]).addTo(map);
+          mapMarker.bindPopup(`<strong>Abhay-Vastra</strong><br>${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        } else if (moved) {
+          mapMarker.setLatLng([lat, lng]);
+          mapMarker.setPopupContent(`<strong>Abhay-Vastra</strong><br>${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        }
+        if (firstFix) {
+          map.invalidateSize();
+          map.setView([lat, lng], 16);
+        } else if (moved) {
+          map.panTo([lat, lng], { animate: false });
+        }
+        $('mapWaiting').classList.add('hidden');
+      }
+      if (firstFix) addLog('GPS fix received.', 'good');
+    }
+
+    function calculateDropRate(rawResistanceKOhm, now) {
+      if (rawResistanceKOhm === null) {
+        currentDropRate = null;
+        lastRawResistanceKOhm = null;
+        lastStrainAt = null;
+        $('strainRate').textContent = '—';
+        return;
+      }
+      const elapsed = lastStrainAt === null ? 0 : (now - lastStrainAt) / 1000;
+      if (lastRawResistanceKOhm === null || elapsed <= 0 || elapsed > MAX_RATE_GAP_SEC) {
+        currentDropRate = null;
+      } else {
+        // Positive values represent raw resistance dropping under pull (−dR/dt).
+        currentDropRate = Math.max(0, (lastRawResistanceKOhm - rawResistanceKOhm) / elapsed);
+      }
+      lastRawResistanceKOhm = rawResistanceKOhm;
+      lastStrainAt = now;
+      $('strainRate').textContent = currentDropRate === null ? '—' : currentDropRate.toFixed(2);
+    }
+
+    function updateStrainChart(adc) {
+      if (!strainChart) return;
+      strainChart.data.labels.push(timeOfDay());
+      strainChart.data.datasets[0].data.push(adc);
+      strainChart.data.datasets[1].data.push(resistanceToAdcCount(settings.resistanceThresholdKOhm));
+      if (strainChart.data.labels.length > CHART_POINTS) {
+        strainChart.data.labels.shift();
+        strainChart.data.datasets[0].data.shift();
+        strainChart.data.datasets[1].data.shift();
+      }
+      fitChartYScale();
+      strainChart.update('none');
+      $('chartEmpty').classList.add('hidden');
+    }
+
+    function evaluateSeamState(adc, resistanceKOhm) {
+      if (!seamArmed && adc > Math.max(DIVIDER.openFloorADC + 50, 100)) {
+        seamArmed = true;
+        addLog('Seam continuity detected.', 'good');
+      }
+      if (seamArmed && adc <= DIVIDER.openFloorADC) {
+        setBadge('strainState', 'OPEN', 'bad');
+        return { key: 'open', alert: 'Seam circuit is open.', escalate: true };
+      }
+      if (resistanceKOhm !== null && settings.resistanceThresholdKOhm > 0 && resistanceKOhm <= settings.resistanceThresholdKOhm) {
+        setBadge('strainState', 'RESISTANCE LIMIT', 'warn');
+        return { key: 'resistance', alert: `Est. seam resistance low (${resistanceKOhm.toFixed(1)} kΩ; limit ${settings.resistanceThresholdKOhm.toFixed(1)} kΩ).`, escalate: false };
+      }
+      if (settings.rateThresholdKOhmPerSec > 0 && currentDropRate !== null && currentDropRate >= settings.rateThresholdKOhmPerSec) {
+        setBadge('strainState', 'FAST PULL', 'warn');
+        return { key: 'rate', alert: `Pull drop rate high (${currentDropRate.toFixed(2)} kΩ/s; limit ${settings.rateThresholdKOhmPerSec.toFixed(2)} kΩ/s).`, escalate: false };
+      }
+      setBadge('strainState', 'NORMAL', 'good');
+      return null;
+    }
+
+    function triggerLocalAlert(reason, escalate = false) {
+      if (isAlertActive && !escalate) return;
+      isAlertActive = true;
+      $('alertReason').textContent = reason;
+      $('alertStrip').classList.remove('hidden');
+      $('resetBtn').classList.remove('hidden');
+      addLog(reason, 'bad');
+    }
+
+    function resetLocalAlert(silent = false) {
+      if (!isAlertActive) return;
+      isAlertActive = false;
+      $('alertStrip').classList.add('hidden');
+      $('resetBtn').classList.add('hidden');
+      if (!silent) addLog('Local alert cleared.', 'info');
+    }
+
+    function resetSessionUi() {
+      resetLocalAlert(true);
+      stretchBuffer.length = 0;
+      packetTimestamps.length = 0;
+      packetCount = 0;
+      lastPacketAt = 0;
+      lastRawResistanceKOhm = null;
+      lastStrainAt = null;
+      currentDropRate = null;
+      seamArmed = false;
+      latchedSeamFaultKey = null;
+      motionFaultLatched = false;
+      schemaLogged = false;
+      lastValidGps = null;
+
+      if (map) {
+        if (mapMarker) { map.removeLayer(mapMarker); mapMarker = null; }
+        map.invalidateSize();
+        map.setView([20, 0], 2);
+      }
+      $('mapWaiting').classList.remove('hidden');
+      $('gpsCoords').textContent = '—';
+      $('gpsUpdateTime').textContent = 'No position received';
+      setBadge('gpsBadge', 'NO FIX', 'warn');
+      $('satBadge').textContent = 'SATS —';
+
+      if (strainChart) {
+        $('chartEmpty').classList.remove('hidden');
+        strainChart.data.labels = [];
+        strainChart.data.datasets[0].data = [];
+        strainChart.data.datasets[1].data = [];
+        fitChartYScale();
+        strainChart.update('none');
+      }
+
+      $('currentStrain').textContent = '—';
+      $('strainRate').textContent = '—';
+      $('nodeVoltage').textContent = '—';
+      $('seamResistance').textContent = '—';
+      $('sampleCount').textContent = '0 samples';
+      $('hzStatus').textContent = '— Hz';
+      setBadge('strainState', 'WAITING');
+      setBadge('imuState', 'WAITING');
+      resetMotionReadouts();
+    }
+
+    function handleTelemetry(event) {
+      let raw;
+      try { raw = new TextDecoder('utf-8').decode(event.target.value).trim(); }
+      catch { addLog('Invalid telemetry encoding.', 'warn'); return; }
+      const parts = raw.split(',');
+      if (parts.length !== 6 && parts.length !== 10) {
+        addLog(`Ignored packet (${parts.length} fields).`, 'warn');
+        return;
+      }
+
+      const extended = parts.length === 10;
+      const rawADC = parseFinite(parts[0]);
+      const ax = parseFinite(parts[1]);
+      const ay = parseFinite(parts[2]);
+      const az = parseFinite(parts[3]);
+      const gx = extended ? parseFinite(parts[4]) : null;
+      const gy = extended ? parseFinite(parts[5]) : null;
+      const gz = extended ? parseFinite(parts[6]) : null;
+      const lat = parseFinite(parts[extended ? 7 : 4]);
+      const lng = parseFinite(parts[extended ? 8 : 5]);
+      const satsRaw = extended ? parseFinite(parts[9]) : null;
+      const sats = satsRaw !== null && Number.isInteger(satsRaw) && satsRaw >= 0 ? satsRaw : null;
+
+      if (rawADC === null || !Number.isInteger(rawADC) || rawADC < 0 || rawADC > ADC_MAX || ax === null || ay === null || az === null) {
+        addLog('Ignored packet with invalid ADC or acceleration data.', 'warn');
+        return;
+      }
+
+      if (!schemaLogged) {
+        schemaLogged = true;
+        addLog(extended ? '10-field telemetry received.' : '6-field telemetry received.', 'info');
+      }
+
+      packetCount += 1;
+      lastPacketAt = Date.now();
+      updatePacketRate();
+      setStreamState('LIVE');
+      setBadge('imuState', 'LIVE', 'good');
+      $('sampleCount').textContent = `${packetCount.toLocaleString()} samples`;
+
+      const now = performance.now();
+      const rawResistanceKOhm = adcToResistanceKOhm(rawADC);
+      const adc = getFilteredStretch(rawADC);
+      $('currentStrain').textContent = String(adc).padStart(4, '0');
+      const resistanceKOhm = updateElectricalReadout(adc);
+      calculateDropRate(rawResistanceKOhm, now);
+      updateStrainChart(adc);
+
+      const seamEvent = evaluateSeamState(adc, resistanceKOhm);
+      if (!seamEvent) {
+        const openCleared = adc > DIVIDER.openFloorADC + 25;
+        const resMargin = Math.max(1.5, settings.resistanceThresholdKOhm * 0.03);
+        const resCleared = resistanceKOhm === null || settings.resistanceThresholdKOhm <= 0 ||
+          resistanceKOhm >= settings.resistanceThresholdKOhm + resMargin;
+        const rateCleared = settings.rateThresholdKOhmPerSec <= 0 || currentDropRate === null ||
+          currentDropRate < settings.rateThresholdKOhmPerSec * 0.8;
+
+        if (
+          (latchedSeamFaultKey === 'open' && openCleared) ||
+          (latchedSeamFaultKey === 'resistance' && resCleared) ||
+          (latchedSeamFaultKey === 'rate' && rateCleared)
+        ) {
+          latchedSeamFaultKey = null;
+        }
+      } else if (seamEvent.key !== latchedSeamFaultKey) {
+        latchedSeamFaultKey = seamEvent.key;
+        triggerLocalAlert(seamEvent.alert, seamEvent.escalate);
+      }
+
+      updateAxis('X', ax);
+      updateAxis('Y', ay);
+      updateAxis('Z', az);
+      const magnitudeDeviation = Math.abs(Math.sqrt(ax * ax + ay * ay + az * az) - GRAVITY);
+      $('dynImpact').textContent = `${magnitudeDeviation.toFixed(2)} m/s²`;
+      if (magnitudeDeviation >= settings.impactThreshold) {
+        if (!motionFaultLatched) {
+          motionFaultLatched = true;
+          triggerLocalAlert(`Motion threshold reached (${magnitudeDeviation.toFixed(2)} m/s²).`);
+        }
+      } else if (magnitudeDeviation < settings.impactThreshold * 0.85) {
+        motionFaultLatched = false;
+      }
+
+      if (extended && gx !== null && gy !== null && gz !== null) {
+        $('gyroGrid').classList.remove('hidden');
+        $('gyroSummary').classList.remove('hidden');
+        $('gyroX').textContent = `${gx.toFixed(2)} rad/s`;
+        $('gyroY').textContent = `${gy.toFixed(2)} rad/s`;
+        $('gyroZ').textContent = `${gz.toFixed(2)} rad/s`;
+        $('gyroMag').textContent = `${Math.sqrt(gx * gx + gy * gy + gz * gz).toFixed(2)} rad/s`;
+      } else {
+        $('gyroGrid').classList.add('hidden');
+        $('gyroSummary').classList.add('hidden');
+      }
+
+      updateGps(lat, lng, sats);
+    }
+
+    function detachBleListeners() {
+      if (bluetoothCharacteristic) {
+        bluetoothCharacteristic.removeEventListener('characteristicvaluechanged', handleTelemetry);
+        bluetoothCharacteristic = null;
+      }
+      if (bluetoothDevice) {
+        bluetoothDevice.removeEventListener('gattserverdisconnected', onDisconnected);
+      }
+    }
+
+    async function connectBLE() {
+      if (!navigator.bluetooth) {
+        addLog('Web Bluetooth requires Chrome or Edge over HTTPS or localhost.', 'bad');
+        return;
+      }
+      try {
+        setConnectionState('SCANNING', false, true);
+        $('connectBtn').disabled = true;
+        addLog('Select the ESP32-C3 node.', 'info');
+
+        const selectedDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ name: DEVICE_NAME }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        detachBleListeners();
+        if (bluetoothDevice?.gatt?.connected && bluetoothDevice !== selectedDevice) {
+          bluetoothDevice.gatt.disconnect();
+        }
+        bluetoothDevice = selectedDevice;
+        bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+        const server = await bluetoothDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        bluetoothCharacteristic = await service.getCharacteristic(CHAR_UUID);
+        await bluetoothCharacteristic.startNotifications();
+        bluetoothCharacteristic.addEventListener('characteristicvaluechanged', handleTelemetry);
+
+        resetSessionUi();
+        deviceConnected = true;
+        setConnectionState('CONNECTED', true);
+        setStreamState('WAITING');
+        $('connectBtn').classList.add('hidden');
+        $('disconnectBtn').classList.remove('hidden');
+        $('connectBtn').disabled = false;
+        addLog('Node connected.', 'good');
+      } catch (error) {
+        detachBleListeners();
+        deviceConnected = false;
+        setConnectionState('OFFLINE');
+        $('connectBtn').disabled = false;
+        addLog(`Connection failed: ${error?.message || error}`, 'bad');
+      }
+    }
+
+    function disconnectBLE() {
+      if (bluetoothDevice?.gatt?.connected) bluetoothDevice.gatt.disconnect();
+      else onDisconnected();
+    }
+
+    function onDisconnected() {
+      if (bluetoothCharacteristic) {
+        bluetoothCharacteristic.removeEventListener('characteristicvaluechanged', handleTelemetry);
+        bluetoothCharacteristic = null;
+      }
+      deviceConnected = false;
+      setConnectionState('OFFLINE');
+      setStreamState('NO DATA');
+      $('hzStatus').textContent = '— Hz';
+      $('connectBtn').classList.remove('hidden');
+      $('disconnectBtn').classList.add('hidden');
+      $('connectBtn').disabled = false;
+      setBadge('strainState', packetCount ? 'LAST SAMPLE' : 'WAITING');
+      setBadge('imuState', packetCount ? 'LAST SAMPLE' : 'WAITING');
+      addLog('Node disconnected.', 'warn');
+    }
+
+    function updateStreamFreshness() {
+      if (!deviceConnected || !lastPacketAt) return;
+      if (Date.now() - lastPacketAt > 1800) {
+        setStreamState('STALE');
+        setBadge('strainState', 'STALE', 'warn');
+        setBadge('imuState', 'STALE', 'warn');
+        $('hzStatus').textContent = '0.0 Hz';
+      }
+    }
+
+    function wireEvents() {
+      $('connectBtn').addEventListener('click', connectBLE);
+      $('disconnectBtn').addEventListener('click', disconnectBLE);
+      $('resetBtn').addEventListener('click', () => resetLocalAlert(false));
+      $('themeBtn').addEventListener('click', () => updateTheme(theme === 'light' ? 'dark' : 'light'));
+      $('stretchSettingsBtn').addEventListener('click', () => openModal('stretchModal'));
+      $('motionSettingsBtn').addEventListener('click', () => openModal('motionModal'));
+      $('saveStretchBtn').addEventListener('click', saveStretch);
+      $('saveMotionBtn').addEventListener('click', saveMotion);
+      $('clearLogBtn').addEventListener('click', clearLog);
+      document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => closeModal(button.dataset.close)));
+      document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+        backdrop.addEventListener('click', (event) => { if (event.target === backdrop) closeModal(backdrop.id); });
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((modal) => closeModal(modal.id));
+      });
+    }
+
+    function init() {
+      document.documentElement.dataset.theme = 'light';
+      theme = 'light';
+      loadSettings();
+      $('refLabel').textContent = `${DIVIDER.referenceKOhm.toFixed(1)} kΩ`;
+      wireEvents();
+      createChart();
+      createMap();
+      updateTheme('light');
+      updateChartThreshold();
+      setInterval(updateStreamFreshness, 500);
+    }
+
+    init();
+  </script>
+</body>
+</html>
